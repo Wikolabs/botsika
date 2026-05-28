@@ -1,0 +1,59 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: botsika-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: botsika
+      POSTGRES_USER: ps
+      POSTGRES_PASSWORD: ps_pgvector_2024
+    volumes:
+      - botsika_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ps -d botsika"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - botsika
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: botsika-backend
+    restart: unless-stopped
+    expose:
+      - "8000"
+    env_file:
+      - ./backend/.env
+    environment:
+      - POSTGRES_URI=postgresql://ps:ps_pgvector_2024@db:5432/botsika
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - botsika
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: botsika
+    restart: unless-stopped
+    ports:
+      - "3049:3000"
+    depends_on:
+      - backend
+    networks:
+      - botsika
+
+networks:
+  botsika:
+    driver: bridge
+
+volumes:
+  botsika_pg:
